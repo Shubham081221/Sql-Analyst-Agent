@@ -1,0 +1,66 @@
+// Prisma schema for the SQL Analyst demo dataset.
+// A small e-commerce model: customers -> orders -> order_items -> products.
+// Deliberately simple but relational enough to produce interesting
+// aggregation / join questions for the agent to answer.
+
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider  = "postgresql"
+  url       = env("DATABASE_URL")
+  // Neon: use the pooled connection string for DATABASE_URL (serverless-safe)
+  // and the direct connection string for migrations.
+  directUrl = env("DIRECT_URL")
+}
+
+model Customer {
+  id        String   @id @default(cuid())
+  name      String
+  email     String   @unique
+  country   String
+  signedUpAt DateTime @default(now()) @map("signed_up_at")
+  orders    Order[]
+
+  @@map("customers")
+}
+
+model Product {
+  id          String      @id @default(cuid())
+  name        String
+  category    String
+  priceCents  Int         @map("price_cents")
+  orderItems  OrderItem[]
+
+  @@map("products")
+}
+
+model Order {
+  id         String      @id @default(cuid())
+  customer   Customer    @relation(fields: [customerId], references: [id])
+  customerId String      @map("customer_id")
+  status     OrderStatus @default(COMPLETED)
+  createdAt  DateTime    @default(now()) @map("created_at")
+  items      OrderItem[]
+
+  @@map("orders")
+}
+
+model OrderItem {
+  id         String  @id @default(cuid())
+  order      Order   @relation(fields: [orderId], references: [id])
+  orderId    String  @map("order_id")
+  product    Product @relation(fields: [productId], references: [id])
+  productId  String  @map("product_id")
+  quantity   Int
+  unitPriceCents Int @map("unit_price_cents")
+
+  @@map("order_items")
+}
+
+enum OrderStatus {
+  COMPLETED
+  REFUNDED
+  CANCELLED
+}
